@@ -21,6 +21,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: [
+      'devserver-main--fabulous-starlight-b33f3d.netlify.app'
+    ]
   },
 });
 

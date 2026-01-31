@@ -23,8 +23,7 @@
           :columns="columns"
           row-key="id"
           :loading="isLoading"
-          :pagination="pagination"
-          @update:pagination="(val) => (pagination = val)"
+          v-model:pagination="pagination"
           flat
           bordered
           :no-data-label="noDataLabel"
@@ -71,19 +70,78 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useQuasar, QTableProps } from 'quasar';
 import { useItemsStore, type Item } from '../stores/items';
 
 const $q = useQuasar();
 const itemsStore = useItemsStore();
 
-const pagination = ref<QTableProps['pagination']>({
-  page: 1,
-  rowsPerPage: 5,
-  sortBy: 'createdAt',
-  descending: true,
-});
+const PAGINATION_STORAGE_KEY = 'app.items.pagination';
+
+// Load pagination from LocalStorage on mount
+function loadPaginationFromStorage(): QTableProps['pagination'] {
+  try {
+    const stored = window.localStorage.getItem(PAGINATION_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      // Validate structure
+      if (
+        parsed &&
+        typeof parsed.page === 'number' &&
+        typeof parsed.rowsPerPage === 'number'
+      ) {
+        return {
+          page: parsed.page,
+          rowsPerPage: parsed.rowsPerPage,
+          sortBy: parsed.sortBy || 'createdAt',
+          descending: parsed.descending !== undefined ? parsed.descending : true,
+        };
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load pagination from localStorage', e);
+  }
+  // Default pagination
+  return {
+    page: 1,
+    rowsPerPage: 5,
+    sortBy: 'createdAt',
+    descending: true,
+  };
+}
+
+// Save pagination to LocalStorage
+function savePaginationToStorage(pagination: QTableProps['pagination']) {
+  try {
+    if (pagination) {
+      window.localStorage.setItem(
+        PAGINATION_STORAGE_KEY,
+        JSON.stringify({
+          page: pagination.page,
+          rowsPerPage: pagination.rowsPerPage,
+          sortBy: pagination.sortBy,
+          descending: pagination.descending,
+        }),
+      );
+    }
+  } catch (e) {
+    console.error('Failed to save pagination to localStorage', e);
+  }
+}
+
+const pagination = ref<QTableProps['pagination']>(loadPaginationFromStorage());
+
+// Watch pagination changes and persist to LocalStorage
+watch(
+  pagination,
+  (newVal) => {
+    if (newVal) {
+      savePaginationToStorage(newVal);
+    }
+  },
+  { deep: true },
+);
 
 const columns: QTableProps['columns'] = [
   {
